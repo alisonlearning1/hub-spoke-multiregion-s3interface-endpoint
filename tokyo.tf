@@ -468,29 +468,29 @@ resource "aws_route53_zone" "jp_ec2_messages" {
   }
 }
 
-resource "aws_route53_zone" "jp_s3" {
-  provider = aws.tokyo
-  name     = "s3.ap-northeast-1.amazonaws.com"
+# resource "aws_route53_zone" "jp_s3" {
+#   provider = aws.tokyo
+#   name     = "s3.ap-northeast-1.amazonaws.com"
 
-  vpc {
-    vpc_id = aws_vpc.jp_hub_vpc.id
-  }
-  vpc {
-    vpc_id = aws_vpc.jp_spoke1_vpc.id
-  }
-  vpc {
-    vpc_id = aws_vpc.jp_spoke2_vpc.id
-  }
+#   vpc {
+#     vpc_id = aws_vpc.jp_hub_vpc.id
+#   }
+#   vpc {
+#     vpc_id = aws_vpc.jp_spoke1_vpc.id
+#   }
+#   vpc {
+#     vpc_id = aws_vpc.jp_spoke2_vpc.id
+#   }
 
-  lifecycle {
-    ignore_changes = [vpc]
-  }
+#   lifecycle {
+#     ignore_changes = [vpc]
+#   }
 
-  tags = {
-    Name        = "jp-hub-s3-zone"
-    environment = "dev"
-  }
-}
+#   tags = {
+#     Name        = "jp-hub-s3-zone"
+#     environment = "dev"
+#   }
+# }
 
 resource "aws_route53_record" "jp_ssm_endpoint" {
   provider = aws.tokyo
@@ -531,18 +531,18 @@ resource "aws_route53_record" "jp_ec2_messages_endpoint" {
   }
 }
 
-resource "aws_route53_record" "jp_s3_endpoint" {
-  provider = aws.tokyo
-  zone_id  = aws_route53_zone.jp_s3.zone_id
-  name     = "s3.ap-northeast-1.amazonaws.com"
-  type     = "A"
+# resource "aws_route53_record" "jp_s3_endpoint" {
+#   provider = aws.tokyo
+#   zone_id  = aws_route53_zone.jp_s3.zone_id
+#   name     = "s3.ap-northeast-1.amazonaws.com"
+#   type     = "A"
 
-  alias {
-    name                   = aws_vpc_endpoint.jp_s3.dns_entry[0].dns_name
-    zone_id                = aws_vpc_endpoint.jp_s3.dns_entry[0].hosted_zone_id
-    evaluate_target_health = false
-  }
-}
+#   alias {
+#     name                   = aws_vpc_endpoint.jp_s3.dns_entry[0].dns_name
+#     zone_id                = aws_vpc_endpoint.jp_s3.dns_entry[0].hosted_zone_id
+#     evaluate_target_health = false
+#   }
+# }
 
 #############################################################
 # Same-region peering: hub <-> spoke1, hub <-> spoke2

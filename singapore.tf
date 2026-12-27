@@ -297,6 +297,20 @@ resource "aws_vpc_security_group_ingress_rule" "sg_s3_https_from_seoul_spoke1" {
 }
 
 
+########################
+#For Different Acc:
+########################
+
+resource "aws_vpc_security_group_ingress_rule" "sg_s3_https_from_tokyo_diff_acc" {
+  provider          = aws.singapore
+  security_group_id = aws_security_group.hub_cross_region_s3_sg.id
+  cidr_ipv4         = "10.13.0.0/16"
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+  description       = "HTTPS from hub Singapore VPC to tokyo diff acc"
+}
+
 ################################
 # For Hub outbound 
 ###############################
@@ -379,7 +393,7 @@ resource "aws_vpc_endpoint" "sg_ssm" {
   vpc_endpoint_type   = "Interface"
   subnet_ids          = aws_subnet.sg_hub_private_subnet[*].id
   security_group_ids  = [aws_security_group.sg_vpc_endpoint_sg.id]
-  private_dns_enabled = false
+  private_dns_enabled = false ### for end-points [s3,vpc-endpoints]
 
   tags = {
     Name        = "sg-hub-ssm-endpoint"

@@ -15,11 +15,11 @@ locals {
     spoke1_sg_id          = aws_security_group.sg_spoke1_sg.id
   }
   tk = {
-    hub_vpc_id            = aws_vpc.jp_hub_vpc.id
-    hub_vpc_cidr          = aws_vpc.jp_hub_vpc.cidr_block
-    hub_private_rtb_ids   = aws_route_table.jp_hub_private_rtb[*].id
-    hub_endpoint_sg_id    = aws_security_group.jp_vpc_endpoint_sg.id
-    s3_zone_id            = aws_route53_zone.jp_s3.zone_id
+    hub_vpc_id          = aws_vpc.jp_hub_vpc.id
+    hub_vpc_cidr        = aws_vpc.jp_hub_vpc.cidr_block
+    hub_private_rtb_ids = aws_route_table.jp_hub_private_rtb[*].id
+    hub_endpoint_sg_id  = aws_security_group.jp_vpc_endpoint_sg.id
+    #s3_zone_id            = aws_route53_zone.jp_s3.zone_id
     spoke1_vpc_id         = aws_vpc.jp_spoke1_vpc.id
     spoke1_vpc_cidr       = aws_vpc.jp_spoke1_vpc.cidr_block
     spoke1_private_rtb_id = aws_route_table.jp_spoke1_private_rtb.id
@@ -27,11 +27,11 @@ locals {
   }
 
   se = {
-    hub_vpc_id            = aws_vpc.kr_hub_vpc.id
-    hub_vpc_cidr          = aws_vpc.kr_hub_vpc.cidr_block
-    hub_private_rtb_ids   = aws_route_table.kr_hub_private_rtb[*].id
-    hub_endpoint_sg_id    = aws_security_group.kr_vpc_endpoint_sg.id
-    s3_zone_id            = aws_route53_zone.kr_s3.zone_id
+    hub_vpc_id          = aws_vpc.kr_hub_vpc.id
+    hub_vpc_cidr        = aws_vpc.kr_hub_vpc.cidr_block
+    hub_private_rtb_ids = aws_route_table.kr_hub_private_rtb[*].id
+    hub_endpoint_sg_id  = aws_security_group.kr_vpc_endpoint_sg.id
+    #s3_zone_id            = aws_route53_zone.kr_s3.zone_id
     spoke1_vpc_id         = aws_vpc.kr_spoke1_vpc.id
     spoke1_vpc_cidr       = aws_vpc.kr_spoke1_vpc.cidr_block
     spoke1_private_rtb_id = aws_route_table.kr_spoke1_private_rtb.id
@@ -78,9 +78,9 @@ resource "aws_vpc_peering_connection_options" "tokyo_spoke1_accepter" {
   }
 }
 
-#######################
-# For routes
-#######################
+###############################
+# For routes: Different Region
+###############################
 
 resource "aws_route" "sg_hub_to_tokyo_spoke1" {
   count                     = 3
@@ -200,3 +200,97 @@ resource "aws_vpc_security_group_egress_rule" "seoul_spoke1_to_sg_hub" {
   ip_protocol       = "tcp"
   description       = "HTTPS to Singapore hub endpoints"
 }
+
+#################################
+#For Different Account Testing
+#################################
+
+#############################################################
+# ACCOUNT A: SINGAPORE HUB
+# Requester: Singapore Hub
+# Accepter : Tokyo Spoke 1
+#############################################################
+
+resource "aws_vpc_peering_connection" "sg_hub_to_tokyo" {
+
+  provider = aws.singapore
+
+  vpc_id        = aws_vpc.sg_hub_vpc.id
+  peer_vpc_id   = var.tokyo_spoke1_vpc_id
+  peer_owner_id = var.tokyo_account_id
+  peer_region   = "ap-northeast-1"
+
+  auto_accept = false
+
+  tags = {
+    Name    = "sg-hub-to-tokyo-spoke1"
+    Purpose = "Cross-account S3 access"
+  }
+}
+
+#############################################################
+# SINGAPORE REQUESTER DNS OPTIONS 
+#############################################################
+
+resource "aws_vpc_peering_connection_options" "sg_requester" {
+
+  provider = aws.singapore
+
+  vpc_peering_connection_id = aws_vpc_peering_connection.sg_hub_to_tokyo.id
+
+  requester {
+    allow_remote_vpc_dns_resolution = true
+  }
+}
+
+# resource "aws_vpc_peering_connection_accepter" "tokyo" {
+#   provider                  = aws.tokyo
+#   vpc_peering_connection_id = aws_vpc_peering_connection.sg_hub_to_tokyo.id
+#   auto_accept               = true
+
+#   accepter {
+#     allow_remote_vpc_dns_resolution = true
+#   }
+# }
+
+#############################################################
+# SINGAPORE HUB ROUTES TO TOKYO
+# Deploy after Tokyo accepts the peering request
+#############################################################
+
+resource "aws_route" "sg_to_tokyo" {
+
+  count = length(aws_route_table.sg_hub_private_rtb)
+
+  provider = aws.singapore
+
+  route_table_id = aws_route_table.sg_hub_private_rtb[count.index].id
+
+  destination_cidr_block = var.tokyo_spoke1_vpc_cidr
+
+  vpc_peering_connection_id = aws_vpc_peering_connection.sg_hub_to_tokyo.id
+
+  depends_on = [
+    aws_vpc_peering_connection_options.sg_requester
+  ]
+}
+
+#############################################################
+# ALLOW HTTPS FROM TOKYO TO SINGAPORE S3 ENDPOINT
+#############################################################
+
+resource "aws_vpc_security_group_ingress_rule" "sg_s3_from_tokyo" {
+
+  provider = aws.singapore
+
+  security_group_id = aws_security_group.sg_vpc_endpoint_sg.id
+
+  cidr_ipv4 = var.tokyo_spoke1_vpc_cidr
+
+  from_port   = 443
+  to_port     = 443
+  ip_protocol = "tcp"
+
+  description = "HTTPS from Tokyo Spoke 1"
+}
+
